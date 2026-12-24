@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+for script in src/*.sh build.sh tests/*.sh; do bash -n "$script"; done
+bash build.sh
+cp dist/twm.sh "$tmp/standalone.sh"
+bash build.sh
+cmp "$tmp/standalone.sh" dist/twm.sh
+# shellcheck source=src/platform.sh
+source src/platform.sh
+count=0
+expect() {
+    local expected=$1 rc=0
+    shift
+    "$@" > "$tmp/out" 2>&1 || rc=$?
+    if [[ $rc != "$expected" ]]; then
+        printf 'FAIL (%s instead of %s) %s\n' "$rc" "$expected" "$*" >&2
+        cat "$tmp/out" >&2
+        exit 1
+    fi
+    (( ++count ))
+}
+for os in debian/12 debian/13 ubuntu/22.04 ubuntu/24.04 ubuntu/26.04; do
+    printf 'ID=%s\nVERSION_ID="%s"\n' "${os%/*}" "${os#*/}" > "$tmp/release"
+    expect 0 twm_platform "$tmp/release" x86_64
+done
+expect 3 twm_platform "$tmp/release" aarch64
+printf 'ID=debian\nVERSION_ID=11\n' > "$tmp/release"
+expect 3 twm_platform "$tmp/release" x86_64
+listeners=$'LISTEN 0 511 [::]:8443 [::]:*\nLISTEN 0 511 127.0.0.1:9443 0.0.0.0:*'
+expect 1 twm_listener 443 "$listeners"
+expect 0 twm_listener 8443 "$listeners"
+expect 0 twm_listener 9443 "$listeners"
+expect 0 twm_listener 443 'LISTEN 0 4096 *:443 *:*'
+expect 1 twm_listener 80 ''
+version=$(<VERSION)
+cd "$tmp"
+cli=(bash ./standalone.sh)
+expect 0 "${cli[@]}" --version
+[[ $(<out) == "Tenobyte Web Manager $version" ]]
+expect 0 "${cli[@]}" </dev/null
+expect 2 "${cli[@]}" install --domain node.example.com
+expect 2 "${cli[@]}" install --plan --domain
+expect 2 "${cli[@]}" install --plan --domain example.com --domain example.org
+expect 2 "${cli[@]}" install --plan --domain example.com --yes
+expect 2 "${cli[@]}" doctor --bad
+plan=("${cli[@]}" install --plan --domain)
+expect 0 "${plan[@]}" NODE.Example.com
+[[ $(<out) == *node.example.com* && $(<out) == *127.0.0.1:9443* ]]
+# These inputs must stay literal when passed to the CLI.
+# shellcheck disable=SC2016
+for name in 'localhost' '127.0.0.1' '-host.tld' 'x-.test' '.foo.com' 'foo..com' 'foo.com.' 'a/b.com' \
+    '*.com' 'host:123' '$(touch bad).com' $'a.org\nx' 'https://x.org' "$(printf '%064d' 1).com"; do
+    expect 2 "${plan[@]}" "$name"
+done
+# shellcheck disable=SC2016
+for port in 0 08080 443 1023 65536 1e4 '22+33' 'a[$(touch bad)]'; do
+    expect 2 "${plan[@]}" example.com --port "$port"
+done
+[[ ! -e bad ]]
+for port in 1024 65535; do
+    expect 0 "${plan[@]}" node.example.com --port "$port" --lang en --network system --template business
+    [[ $(<out) == *"127.0.0.1:$port"* ]]
+done
+expect 2 "${plan[@]}" example.org --template unknown
+expect 2 "${plan[@]}" example.org --network unknown
+expect 2 "${plan[@]}" example.org --lang unknown
+printf 'OK • %d проверок, повторяемая сборка и синтаксис Bash\n' "$count"

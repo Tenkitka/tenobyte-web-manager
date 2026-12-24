@@ -1,0 +1,13 @@
+/dist/
+/.local/
+/tmp/
+.env*
+*.key
+*.pem
+*.p12
+*.log
+*.bak
+*.swp
+*.zip
+.idea/
+.vscode/
