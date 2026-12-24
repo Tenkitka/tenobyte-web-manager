@@ -55,6 +55,15 @@ expect 0 "${cli[@]}" render node.example.com
 expect 2 "${cli[@]}" render '<script>.test'
 expect 0 "${cli[@]}" </dev/null
 expect 2 "${cli[@]}" install --domain node.example.com
+expect 2 "${cli[@]}" install --domain node.example.com --yes
+expect 2 "${cli[@]}" install --domain node.example.com --yes --no-email
+expect 2 "${cli[@]}" install --domain node.example.com --yes --agree-tos
+expect 2 "${cli[@]}" install --domain node.example.com --yes --reuse-accounts --no-email
+expect 2 "${cli[@]}" install --domain node.example.com --yes --email bad
+expect 2 "${cli[@]}" install --domain node.example.com --yes --template business
+expect 2 "${cli[@]}" install --domain node.example.com --yes --lang en
+expect 2 "${cli[@]}" install --domain node.example.com --yes --network system
+expect 2 "${cli[@]}" install --plan --yes --reuse-accounts --domain node.example.com
 expect 2 "${cli[@]}" install --plan --domain
 expect 2 "${cli[@]}" install --plan --domain example.com --domain example.org
 expect 2 "${cli[@]}" install --plan --domain example.com --yes

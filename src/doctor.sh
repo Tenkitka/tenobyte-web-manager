@@ -14,7 +14,7 @@ twm_doctor() {
         fi
     done
     if [[ -d /run/systemd/system ]] && command -v systemctl >/dev/null; then
-        for unit in nginx.service certbot.timer nftables.service docker.service; do
+        for unit in nginx.service twm-renew.timer certbot.timer nftables.service docker.service; do
             active=$(systemctl is-active "$unit" 2>/dev/null) || :
             printf '%-20s %s\n' "$unit" "${active:-не проверено}"
         done
