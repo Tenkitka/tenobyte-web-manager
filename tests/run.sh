@@ -6,8 +6,10 @@ trap 'rm -rf -- "$tmp"' EXIT
 for script in src/*.sh build.sh tests/*.sh; do bash -n "$script"; done
 bash build.sh
 cp dist/twm.sh "$tmp/standalone.sh"
+cp dist/twm-doctor.sh "$tmp/doctor.sh"
 bash build.sh
 cmp "$tmp/standalone.sh" dist/twm.sh
+cmp "$tmp/doctor.sh" dist/twm-doctor.sh
 # shellcheck source=src/platform.sh
 source src/platform.sh
 count=0
@@ -35,6 +37,21 @@ expect 0 twm_listener 8443 "$listeners"
 expect 0 twm_listener 9443 "$listeners"
 expect 0 twm_listener 443 'LISTEN 0 4096 *:443 *:*'
 expect 1 twm_listener 80 ''
+# shellcheck source=src/doctor.sh
+source src/doctor.sh
+ # shellcheck disable=SC2329
+curl() { printf '%s' "$mock_response"; }
+mock_response='200 2'
+local_site='LISTEN 0 511 127.0.0.1:9443 0.0.0.0:*'
+xray='LISTEN 0 511 *:443 *:* users:(("rw-core",pid=10,fd=5))'
+expect 5 twm_site_check node.example 9443 "$local_site"
+expect 5 twm_site_check node.example 9443 "$xray"
+expect 0 twm_site_check node.example 9443 "$local_site"$'\n'"$xray"
+expect 5 twm_site_check node.example 9443 "$local_site"$'\n'"${xray/rw-core/nginx}"
+expect 5 twm_site_check node.example 9443 "${local_site/127.0.0.1/0.0.0.0}"$'\n'"$xray"
+mock_response='404 2'
+expect 5 twm_site_check node.example 9443 "$local_site"$'\n'"$xray"
+unset -f curl
 version=$(<VERSION)
 # shellcheck source=src/preflight.sh
 source src/preflight.sh
@@ -68,6 +85,10 @@ expect 2 "${cli[@]}" install --plan --domain
 expect 2 "${cli[@]}" install --plan --domain example.com --domain example.org
 expect 2 "${cli[@]}" install --plan --domain example.com --yes
 expect 2 "${cli[@]}" doctor --bad
+expect 2 "${cli[@]}" doctor --domain 'https://node.example'
+expect 2 "${cli[@]}" doctor --domain node.example --port 443
+expect 2 bash ./doctor.sh --domain '*.example'
+expect 2 bash ./doctor.sh install --yes
 plan=("${cli[@]}" install --plan --domain)
 expect 0 "${plan[@]}" NODE.Example.com
 [[ $(<out) == *node.example.com* && $(<out) == *127.0.0.1:9443* ]]

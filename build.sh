@@ -20,4 +20,16 @@ trap 'rm -f -- "$tmp"' EXIT
 bash -n "$tmp"
 if [[ $OSTYPE == linux* ]]; then chmod 755 "$tmp"; fi
 mv -f -- "$tmp" dist/twm.sh
+tmp=$(mktemp dist/.doctor.XXXXXXXX)
+{
+    printf '%s\n' '#!/usr/bin/env bash' '# SPDX-License-Identifier: MIT' 'set -euo pipefail'
+    cat src/platform.sh
+    printf '\n'
+    sed -n '/^twm_domain_valid() {/,/^}/p' src/plan.sh
+    cat src/doctor.sh
+    printf '\ntwm_doctor "$@"\n'
+} > "$tmp"
+bash -n "$tmp"
+if [[ $OSTYPE == linux* ]]; then chmod 755 "$tmp"; fi
+mv -f -- "$tmp" dist/twm-doctor.sh
 printf 'TWM %s → dist/twm.sh\n' "$version"

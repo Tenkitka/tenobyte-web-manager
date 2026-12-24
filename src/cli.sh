@@ -2,7 +2,7 @@
 
 twm_help() {
     cat <<'HELP'
-twm doctor                     Проверить локальное окружение
+twm doctor [--domain node.example.com] [--port 9443]  Проверить сайт и TCP 443
 twm install --plan --domain node.example.com [--check]
 twm render node.example.com    HTML шаблона Minimal в stdout
     [--port 9443] [--network ipv4|system] [--lang ru|en]
@@ -54,12 +54,12 @@ twm_main() {
         return 0
     fi
     if [[ $1 == install ]]; then shift; twm_plan "$@"; return; fi
+    if [[ $1 == doctor ]]; then shift; twm_doctor "$@"; return; fi
     if [[ $1 == render && $# == 2 ]]; then twm_render "$2"; return; fi
     (( $# == 1 )) || { twm_form_error 'Лишние аргументы.'; return 2; }
     case "$1" in
         --version) printf 'Tenobyte Web Manager %s\n' "$TWM_VERSION" ;;
         -h|--help) twm_help ;;
-        doctor) twm_doctor ;;
         *) twm_form_error 'См. twm --help.'; return 2 ;;
     esac
 }
