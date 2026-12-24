@@ -64,6 +64,33 @@ dig() {
 expect 0 twm_check_dns node.example $'192.0.2.1\n2001:db8::1'
 expect 4 twm_check_dns node.example 192.0.2.1
 expect 4 twm_check_dns node.example 192.0.2.10
+# shellcheck source=src/site.sh
+source src/site.sh
+# shellcheck source=src/status.sh
+source src/status.sh
+expect 0 twm_port_valid 9443
+expect 2 bash "$tmp/standalone.sh" certificate reset
+expect 1 twm_port_valid 443
+expect 1 twm_port_valid 65536
+expect 1 twm_port_valid '2+2'
+expect 0 twm_html_title 'Один & два <три>'
+[[ $(<"$tmp/out") == 'Один &amp; два &lt;три&gt;' ]]
+expect 2 twm_html_title $'bad\nline'
+expect 2 twm_html_title ''
+expect 2 twm_html_title "$(printf '%0161d' 1)"
+# shellcheck disable=SC2034
+index=$tmp/index.html
+printf '<title>First</title>\n<p>Stay</p>\n' > "$tmp/index.html"
+expect 0 twm_new_page title 'A|B & <x>'
+[[ $(<"$tmp/out") == $'<title>A|B &amp; &lt;x&gt;</title>\n<p>Stay</p>' ]]
+expect 2 twm_new_page restore ../../etc
+expect 2 twm_new_page upload relative.html
+expect 2 twm_new_page template missing
+# shellcheck disable=SC2317,SC2329
+ss() { printf '%s\n' "$xray"; }
+expect 0 twm_ports 443 80
+[[ $(<"$tmp/out") == *rw-core* && $(<"$tmp/out") == *свободен* ]]
+unset -f ss
 cd "$tmp"
 cli=(bash ./standalone.sh)
 expect 0 "${cli[@]}" --version
@@ -86,6 +113,15 @@ expect 2 "${cli[@]}" install --plan --domain
 expect 2 "${cli[@]}" install --plan --domain example.com --domain example.org
 expect 2 "${cli[@]}" install --plan --domain example.com --yes
 expect 2 "${cli[@]}" doctor --bad
+expect 2 "${cli[@]}" status --yes
+expect 2 "${cli[@]}" site title unsigned
+expect 2 "${cli[@]}" site upload /tmp/file.html
+expect 2 "${cli[@]}" site confirm
+expect 2 "${cli[@]}" site cancel
+expect 2 "${cli[@]}" site port 9543
+expect 2 "${cli[@]}" site restore page.12345678
+expect 2 "${cli[@]}" site unknown
+expect 2 bash ./doctor.sh site show
 expect 2 "${cli[@]}" doctor --domain 'https://node.example'
 expect 2 "${cli[@]}" doctor --domain node.example --port 443
 expect 2 bash ./doctor.sh --domain '*.example'

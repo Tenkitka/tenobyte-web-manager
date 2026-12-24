@@ -7,11 +7,11 @@ twm_reload() {
 
 twm_verify() {
     local d=$1 p=$2 file=$3 result
-    result=$(curl --noproxy '*' -fsS --retry 4 --retry-connrefused --max-time 8 \
+    result=$(curl -q --noproxy '*' -fsS --retry 4 --retry-connrefused --max-time 8 \
         --tlsv1.3 --http2 --resolve "$d:$p:127.0.0.1" "https://$d:$p/" \
-        -o "$file" -w '%{http_version} %{http_code}')
-    [[ $result == '2 200' ]]
-    cmp "$file" "/var/www/twm/$d/index.html"
+        -o "$file" -w '%{http_version} %{http_code}') || return 5
+    [[ $result == '2 200' ]] || return 5
+    cmp "$file" "/var/www/twm/$d/index.html" || return 5
     printf 'OK TLS 1.3, HTTP/2 200, содержимое проверено\n'
 }
 
