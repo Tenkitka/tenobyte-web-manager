@@ -12,3 +12,5 @@ jobs:
           persist-credentials: false
       - run: bash tests/run.sh
       - run: shellcheck -x build.sh tests/*.sh dist/*.sh
+      - name: Static site import and recovery on Debian 13
+        run: docker run --rm -e TWM_CI_DISPOSABLE=yes -v "$PWD:/src:ro" -w /src debian:13 bash tests/import.sh

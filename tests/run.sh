@@ -66,6 +66,12 @@ expect 4 twm_check_dns node.example 192.0.2.1
 expect 4 twm_check_dns node.example 192.0.2.10
 # shellcheck source=src/site.sh
 source src/site.sh
+# shellcheck source=src/plan.sh
+source src/plan.sh
+# shellcheck source=src/render.sh
+source src/render.sh
+# shellcheck disable=SC2034
+site_host=node.example.com
 # shellcheck source=src/status.sh
 source src/status.sh
 expect 0 twm_port_valid 9443
@@ -97,6 +103,18 @@ expect 0 "${cli[@]}" --version
 [[ $(<out) == "Tenobyte Web Manager $version" ]]
 expect 0 "${cli[@]}" render node.example.com
 [[ $(<out) == *'<title>node.example.com</title>'* ]]
+for theme in minimal business technology portfolio maintenance; do
+    for language in ru en; do
+        expect 0 "${cli[@]}" render node.example.com "$theme" "$language"
+        [[ $(<out) == *"<html lang=\"$language\">"* && $(<out) == *"$theme:$language"* && $(<out) == *'</html>'* ]]
+    done
+done
+expect 2 "${cli[@]}" render node.example.com test
+expect 2 "${cli[@]}" render node.example.com minimal fr
+expect 2 "${cli[@]}" site lang en
+expect 2 "${cli[@]}" site template business en
+expect 2 "${cli[@]}" watch 0
+expect 2 "${cli[@]}" preview bad minimal ru
 expect 2 "${cli[@]}" render '<script>.test'
 expect 0 "${cli[@]}" </dev/null
 expect 2 "${cli[@]}" install --domain node.example.com

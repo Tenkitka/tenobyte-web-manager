@@ -67,6 +67,7 @@ twm_deploy() (
     twm_platform /etc/os-release "$(uname -m)"
     exec 9>/run/lock/twm.lock
     flock -n 9 || exit 3
+    if [[ -e /etc/twm/import.json ]]; then echo 'Сайт импортирован. Используй site или import status.'; exit 3; fi
     if [[ -f $state ]]; then
         [[ $(<"$state") == "$d $p" ]] || { echo 'Уже настроен другой домен или порт.'; exit 3; }
         if (( dry )); then
@@ -139,7 +140,7 @@ twm_deploy() (
         if [[ $email == none ]]; then registration+=(--register-unsafely-without-email); else registration+=(--email "$email"); fi
     fi
     install -d -m 755 "$root" "$web/.well-known/acme-challenge"
-    twm_render "$d" > "$root/index.html"
+    twm_render "$d" "${6:-minimal}" "${7:-ru}" > "$root/index.html"
     chmod 644 "$root/index.html"
     if [[ -s /proc/net/if_inet6 ]]; then ip6='listen [::]:80;'; fi
     cat > "$cfg" <<CONF

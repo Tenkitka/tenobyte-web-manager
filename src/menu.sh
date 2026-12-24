@@ -21,8 +21,9 @@ twm_site_menu() {
 
   1  Изменить заголовок вкладки     5  Подготовить новый порт
   2  Загрузить свой HTML           6  Подтвердить новый Target
-  3  Вернуть шаблон Minimal        7  Отменить перенос порта
-  4  Восстановить страницу         0  Назад
+  3  Шаблоны и предпросмотр        7  Отменить перенос порта
+  4  Восстановить страницу         8  Сменить язык шаблона
+  0  Назад
 MENU
         read -r -p 'Выбор > ' choice || return 0
         args=()
@@ -30,7 +31,9 @@ MENU
             0) return 0 ;;
             1) action=title; read -r -p 'Заголовок > ' value || return 0; args=("$value") ;;
             2) action=upload; read -r -p 'Полный путь к доверенному .html (до 2 МиБ) > ' value || return 0; args=("$value") ;;
-            3) action=template; args=(minimal) ;;
+            3) twm_design; continue ;;
+            8) action=lang; echo 'Страница будет пересобрана. Текущий HTML сохранится в копии.'
+                read -r -p 'Язык ru / en > ' value || return 0; args=("$value") ;;
             4) action=restore; twm_action site backups; read -r -p 'ID копии page.… > ' value || return 0; args=("$value") ;;
             5) action=port; read -r -p 'Новый локальный порт > ' value || return 0; args=("$value") ;;
             6) action=confirm; echo 'Старый порт будет отключён. Сначала проверь новый Target в Remnawave.' ;;
@@ -44,7 +47,7 @@ MENU
 }
 
 twm_menu() {
-    local choice domain port mail answer
+    local choice domain port mail answer theme language
     local -a reg
     while true; do
         twm_status || :
@@ -52,8 +55,9 @@ twm_menu() {
 
   1  Диагностика                   5  Сертификат и расписание
   2  План установки                6  Пробное продление
-  3  Установить Minimal            7  Параметры Remnawave
-  4  Управление сайтом             8  Обновить сводку
+  3  Установить сайт               7  Параметры Remnawave
+  4  Управление сайтом             8  Мониторинг
+  9  Импорт и возврат Nginx        10 Просмотр шаблонов
   0  Выход
 MENU
         read -r -p 'Выбор > ' choice || return 0
@@ -63,7 +67,8 @@ MENU
             2|3)
                 read -r -p 'Домен > ' domain || return 0
                 read -r -p 'Порт [9443] > ' port || return 0
-                twm_plan --plan --domain "$domain" --port "${port:-9443}" || continue
+                twm_pick || continue
+                twm_plan --plan --domain "$domain" --port "${port:-9443}" --template "$theme" --lang "$language" || continue
                 if [[ $choice == 3 ]]; then
                     read -r -p 'Email (Enter для регистрации без email) > ' mail || return 0
                     echo 'Будут установлены зависимости, сайт, сертификат и таймер.'
@@ -72,7 +77,7 @@ MENU
                     [[ $answer == да ]] || continue
                     reg=(--no-email)
                     if [[ -n $mail ]]; then reg=(--email "$mail"); fi
-                    twm_action install --domain "$domain" --port "${port:-9443}" --yes --agree-tos "${reg[@]}"
+                    twm_action install --domain "$domain" --port "${port:-9443}" --template "$theme" --lang "$language" --yes --agree-tos "${reg[@]}"
                 fi ;;
             4) twm_site_menu; continue ;;
             5) twm_action certificate status ;;
@@ -81,7 +86,9 @@ MENU
                 [[ $answer == да ]] || continue
                 twm_action certificate test ;;
             7) twm_action site show ;;
-            8) continue ;;
+            8) twm_watch || :; continue ;;
+            9) twm_import_menu ;;
+            10) twm_pick || continue; twm_action preview node.example.com "$theme" "$language" ;;
             *) continue ;;
         esac
         read -r -p 'Enter для возврата в меню ' answer || return 0

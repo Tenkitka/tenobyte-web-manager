@@ -75,13 +75,13 @@ twm_plan() {
     printf 'Certbot         Webroot HTTP-01, TCP 80, сеть %s\n' "$network"
     printf 'TCP 443         остаётся под управлением администратора\n'
     if (( ! plan )); then
-        [[ $template == minimal && $lang == ru && $network == ipv4 ]] || { twm_form_error 'В dev.3 доступны minimal, ru, ipv4.'; return 2; }
+        [[ $network == ipv4 ]] || { twm_form_error 'Для установки требуется IPv4.'; return 2; }
         if (( reuse )); then
             [[ -z $contact && $tos == 0 ]] || return 2
         else
             [[ $tos == 1 && -n $contact ]] || { twm_form_error 'Нужны --agree-tos и --email либо --no-email.'; return 2; }
         fi
-        twm_deploy "$domain" "$port" "$contact" "$staging" "$reuse"
+        twm_deploy "$domain" "$port" "$contact" "$staging" "$reuse" "$template" "$lang"
     elif (( check )); then
         twm_preflight "$domain" "$port"
     else

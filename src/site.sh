@@ -27,7 +27,13 @@ twm_new_page() {
             if grep -qE 'BEGIN .*PRIVATE KEY' "$value"; then return 2; fi
             cat -- "$value"
             ;;
-        template) [[ $value == minimal ]] || return 2; twm_render "$site_host" ;;
+        template) twm_render "$site_host" "$value" "${lang_choice:-ru}" ;;
+        lang)
+            local built
+            built=$(sed -n 's/^<meta name="twm" content="\([a-z]*\):[a-z]*">$/\1/p' "$index")
+            if [[ -z $built ]] && grep -q 'Здесь появится первая публикация' "$index"; then built=minimal; fi
+            twm_theme "$built" || { echo 'Нужен встроенный шаблон.' >&2; return 2; }
+            twm_render "$site_host" "$built" "$value" ;;
         restore)
             [[ $value =~ ^page\.[[:alnum:]]{8}$ ]] || return 2
             local dir=/var/backups/twm/$value
@@ -152,11 +158,15 @@ twm_port_change() (
 )
 
 twm_site() (
-    local site_host site_port pending action=${1:-show} index cfg path
+    local site_host site_port pending action=${1:-show} index cfg path lang_choice=ru active_link
     case $action in
         show|backups) (( $# <= 1 )) || exit 2 ;;
         cancel|confirm) [[ $# == 2 && $2 == --yes ]] || exit 2 ;;
-        title|upload|template|port|restore) [[ $# == 3 && $3 == --yes && -n $2 ]] || exit 2 ;;
+        template)
+            if [[ $# == 4 && $4 == --yes ]]; then lang_choice=$3
+            elif [[ $# != 3 || $3 != --yes ]]; then exit 2; fi
+            twm_theme "$2" && [[ $lang_choice == ru || $lang_choice == en ]] || exit 2 ;;
+        title|upload|lang|port|restore) [[ $# == 3 && $3 == --yes && -n $2 ]] || exit 2 ;;
         *) exit 2 ;;
     esac
     if [[ $action != show && $action != backups ]]; then
@@ -183,7 +193,11 @@ twm_site() (
             echo "Небезопасный путь или владелец $path"; exit 3;
         }
     done
-    [[ $(readlink -f "/etc/nginx/sites-enabled/twm-$site_host.conf") == "$cfg" ]] || exit 3
+    active_link="/etc/nginx/sites-enabled/twm-$site_host.conf"
+    if [[ -f /etc/twm/import.json ]]; then
+        active_link=$(twm_import link)
+    fi
+    [[ $(readlink -f "$active_link") == "$cfg" ]] || exit 3
     install -d -m 700 /var/backups/twm
     case $action in
         port|confirm|cancel) twm_port_change "$action" "${2:-}" "$cfg" ;;
