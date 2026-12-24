@@ -76,7 +76,7 @@ twm_page_change() (
 )
 
 twm_port_change() (
-    local action=$1 new=$2 snapshot sockets old=$site_port
+    local action=$1 new=$2 config_path=$3 snapshot sockets old=$site_port
     local marker=/etc/twm/pending-port state=/etc/twm/site
     case $action in
         port)
@@ -93,7 +93,7 @@ twm_port_change() (
         *) exit 2 ;;
     esac
     snapshot=$(mktemp -d /var/backups/twm/port.XXXXXXXX)
-    cp "$cfg" "$snapshot/nginx.conf"
+    cp "$config_path" "$snapshot/nginx.conf"
     cp "$state" "$snapshot/site"
     if [[ -n $pending ]]; then cp "$marker" "$snapshot/pending"; fi
     printf 'Снимок %s\n' "$snapshot"
@@ -111,12 +111,12 @@ twm_port_change() (
       }
       {print}
       END {if (a!=1 || b!=1) exit 3}
-    ' "$cfg" > "$snapshot/candidate"
+    ' "$config_path" > "$snapshot/candidate"
     # shellcheck disable=SC2317,SC2329
     port_exit() {
         trap - EXIT
         echo 'Возврат к предыдущему порту.' >&2
-        twm_atomic_copy "$snapshot/nginx.conf" "$cfg" 644 || exit 7
+        twm_atomic_copy "$snapshot/nginx.conf" "$config_path" 644 || exit 7
         twm_atomic_copy "$snapshot/site" "$state" 600 || exit 7
         if [[ -f $snapshot/pending ]]; then
             twm_atomic_copy "$snapshot/pending" "$marker" 600 || exit 7
@@ -128,7 +128,7 @@ twm_port_change() (
     }
     trap port_exit EXIT
     trap 'exit 5' INT TERM HUP
-    twm_atomic_copy "$snapshot/candidate" "$cfg" 644
+    twm_atomic_copy "$snapshot/candidate" "$config_path" 644
     twm_reload
     sleep 1
     if [[ $action != confirm ]]; then twm_verify "$site_host" "$old" "$snapshot/old"; fi
@@ -161,7 +161,7 @@ twm_site() (
     esac
     if [[ $action != show && $action != backups ]]; then
         (( EUID == 0 )) || { echo 'Нужны права root.'; exit 3; }
-        export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+        twm_admin_path
         umask 077
         exec 9>/run/lock/twm.lock
         flock -n 9 || { echo 'Сайт занят другой операцией.'; exit 3; }
@@ -186,7 +186,7 @@ twm_site() (
     [[ $(readlink -f "/etc/nginx/sites-enabled/twm-$site_host.conf") == "$cfg" ]] || exit 3
     install -d -m 700 /var/backups/twm
     case $action in
-        port|confirm|cancel) twm_port_change "$action" "${2:-}" ;;
+        port|confirm|cancel) twm_port_change "$action" "${2:-}" "$cfg" ;;
         *) twm_page_change "$action" "$2" ;;
     esac
 )

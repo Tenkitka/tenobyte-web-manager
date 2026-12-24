@@ -1,5 +1,9 @@
 # shellcheck shell=bash
 
+twm_admin_path() {
+    export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+}
+
 twm_reload() {
     nginx -t
     systemctl reload nginx
@@ -58,7 +62,7 @@ twm_deploy() (
     local link=/etc/nginx/sites-enabled/twm-$d.conf state=/etc/twm/site
     local backup path token ip6='' version tool
     local -a packages=() registration=() cmd
-    export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+    twm_admin_path
     [[ $EUID == 0 && -d /run/systemd/system ]] || { echo 'Нужны root и systemd.'; exit 3; }
     twm_platform /etc/os-release "$(uname -m)"
     exec 9>/run/lock/twm.lock
