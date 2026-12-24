@@ -39,7 +39,8 @@ expect 0 twm_listener 443 'LISTEN 0 4096 *:443 *:*'
 expect 1 twm_listener 80 ''
 # shellcheck source=src/doctor.sh
 source src/doctor.sh
- # shellcheck disable=SC2329
+# Mock reached indirectly through twm_site_check.
+# shellcheck disable=SC2317,SC2329
 curl() { printf '%s' "$mock_response"; }
 mock_response='200 2'
 local_site='LISTEN 0 511 127.0.0.1:9443 0.0.0.0:*'
