@@ -36,10 +36,23 @@ expect 0 twm_listener 9443 "$listeners"
 expect 0 twm_listener 443 'LISTEN 0 4096 *:443 *:*'
 expect 1 twm_listener 80 ''
 version=$(<VERSION)
+# shellcheck source=src/preflight.sh
+source src/preflight.sh
+dig() {
+    printf ';; status: NOERROR,\n'
+    if [[ ${!#} == A ]]; then printf 'node.example. 60 IN A 192.0.2.1\n'; fi
+    if [[ ${!#} == AAAA ]]; then printf 'node.example. 60 IN AAAA 2001:db8::1\n'; fi
+}
+expect 0 twm_check_dns node.example $'192.0.2.1\n2001:db8::1'
+expect 4 twm_check_dns node.example 192.0.2.1
+expect 4 twm_check_dns node.example 192.0.2.10
 cd "$tmp"
 cli=(bash ./standalone.sh)
 expect 0 "${cli[@]}" --version
 [[ $(<out) == "Tenobyte Web Manager $version" ]]
+expect 0 "${cli[@]}" render node.example.com
+[[ $(<out) == *'<title>node.example.com</title>'* ]]
+expect 2 "${cli[@]}" render '<script>.test'
 expect 0 "${cli[@]}" </dev/null
 expect 2 "${cli[@]}" install --domain node.example.com
 expect 2 "${cli[@]}" install --plan --domain

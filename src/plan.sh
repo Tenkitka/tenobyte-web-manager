@@ -18,13 +18,14 @@ twm_form_error() {
 
 twm_plan() {
     local LC_ALL=C domain='' port=9443 template=minimal lang=ru network=ipv4
-    local opt plan=0
+    local opt plan=0 check=0
     local -A seen=()
     while (( $# )); do
         opt=$1
         shift
         case "$opt" in
             --plan) plan=1; continue ;;
+            --check) check=1; continue ;;
             --domain|--port|--template|--lang|--network) ;;
             *) twm_form_error "Неизвестный параметр $opt"; return 2 ;;
         esac
@@ -62,5 +63,9 @@ twm_plan() {
     printf 'Сайт            /var/www/twm/%s/ (%s, %s)\n' "$domain" "$template" "$lang"
     printf 'Certbot         Webroot HTTP-01, TCP 80, сеть %s\n' "$network"
     printf 'TCP 443         остаётся под управлением администратора\n'
-    printf 'До установки нужны проверка DNS, портов и сети Remnanode.\n'
+    if (( check )); then
+        twm_preflight "$domain" "$port"
+    else
+        printf 'Для проверки DNS и портов добавь --check.\n'
+    fi
 }
