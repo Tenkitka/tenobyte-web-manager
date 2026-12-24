@@ -6,13 +6,13 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -qq -y nginx python3 curl openssl ca-certificates iproute2 procps >/dev/null
 # The CI container has no systemd. Exercise the real nginx reload.
-cat >/usr/local/bin/systemctl <<'SH'
+cat >/usr/sbin/systemctl <<'SH'
 #!/bin/sh
 if [ "$1 $2" = "reload nginx" ]; then exec nginx -s reload; fi
 echo inactive
 exit 3
 SH
-chmod +x /usr/local/bin/systemctl
+chmod +x /usr/sbin/systemctl
 mkdir /var/www/manual
 echo '<!doctype html><title>Before</title>' >/var/www/manual/index.html
 crt=/usr/local/share/ca-certificates/twm-test.crt

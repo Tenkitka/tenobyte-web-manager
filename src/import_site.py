@@ -111,6 +111,8 @@ def main(args):
     copy = P('/var/www/twm')/d
     cfg = available/f'twm-{d}.conf'
     check(not copy.parent.is_symlink(), 'Недопустимая ссылка')
+    if copy.parent.exists():
+        check(copy.parent.stat().st_uid == 0 and not copy.parent.stat().st_mode & 0o022, 'Проверь владельца каталога TWM')
     store.mkdir(mode=0o700,parents=True,exist_ok=True)
     snap = P(tempfile.mkdtemp(prefix='import.',dir=store))
     print('Снимок',snap)
